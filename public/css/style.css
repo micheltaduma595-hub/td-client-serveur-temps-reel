@@ -66,7 +66,9 @@ h2 { font-size: 18px; margin: 0 0 14px; }                        /* titres de ca
 .ev-CORNER .icone { background: #f9ab00; border-radius: 50%; }
 .ev-TOUCHE .icone { background: #4a86e8; border-radius: 2px; }
 .ev-TEMPS_ADDITIONNEL .icone { background: #8e24aa; border-radius: 50%; }
-.ev-PROLONGATION .icone, .ev-TIR_AU_BUT .icone { background: #673ab7; border-radius: 2px; }
+.ev-PROLONGATION .icone { background: #673ab7; border-radius: 2px; }
+.ev-TIR_AU_BUT .icone { background: #1e8e3e; border-radius: 2px; }
+.ev-TIR_AU_BUT_RATE .icone { background: #d93025; border-radius: 2px; }
 .calme { color: #5f6368; padding: 10px 0; }                      /* message "pas encore commencé" */
 
 table.classement { width: 100%; border-collapse: collapse; font-size: 14px; } /* tableau du classement */

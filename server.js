@@ -42,7 +42,8 @@ const TYPE_MANUELS = [
   'TEMPS_ADDITIONNEL',
   'CARTON_JAUNE',
   'CARTON_ROUGE',
-  'TIR_AU_BUT'
+  'TIR_AU_BUT',
+  'TIR_AU_BUT_RATE'
 ];
 
 const SQL_MATCH = `
@@ -379,20 +380,21 @@ app.post('/api/matchs/:id/evenements', verifierAdmin, route(async (req, res) => 
   const type = req.body.type;
   const equipe = Number(req.body.equipe_id);
   const joueur = String(req.body.joueur || '').trim().slice(0, 80);
+  const tirAuBut = ['TIR_AU_BUT', 'TIR_AU_BUT_RATE'].includes(type);
   if (!TYPE_MANUELS.includes(type)) {
     return res.status(400).json({ erreur: "Type d'événement inconnu" });
   }
-  if (type === 'TIR_AU_BUT' && match.statut !== 'TIRS_AU_BUT') {
+  if (tirAuBut && match.statut !== 'TIRS_AU_BUT') {
     return res.status(400).json({ erreur: "La séance de tirs au but n'est pas active" });
   }
-  if (type !== 'TIR_AU_BUT' && match.statut === 'TIRS_AU_BUT') {
+  if (!tirAuBut && match.statut === 'TIRS_AU_BUT') {
     return res.status(400).json({ erreur: "Utilisez uniquement les tirs au but pendant cette séance" });
   }
   if (equipe !== match.equipe_dom && equipe !== match.equipe_ext) {
     return res.status(400).json({ erreur: 'Cette équipe ne joue pas ce match' });
   }
 
-  const minute = type === 'TIR_AU_BUT' ? null : minutesActuelle(match);
+  const minute = tirAuBut ? null : minutesActuelle(match);
   await run(
     `INSERT INTO evenements
       (match_id, type, equipe_id, joueur, minute, cree_le)
@@ -403,9 +405,13 @@ app.post('/api/matchs/:id/evenements', verifierAdmin, route(async (req, res) => 
     const colonne = equipe === match.equipe_dom ? 'score_dom' : 'score_ext';
     await run(`UPDATE matchs SET ${colonne} = ${colonne} + 1 WHERE id = ?`, [match.id]);
   }
-  if (type === 'TIR_AU_BUT') {
-    const colonne = equipe === match.equipe_dom ? 'tirs_dom' : 'tirs_ext';
-    await run(`UPDATE matchs SET ${colonne} = ${colonne} + 1 WHERE id = ?`, [match.id]);
+  if (tirAuBut) {
+    const tentatives = equipe === match.equipe_dom ? 'tirs_dom' : 'tirs_ext';
+    await run(`UPDATE matchs SET ${tentatives} = ${tentatives} + 1 WHERE id = ?`, [match.id]);
+    if (type === 'TIR_AU_BUT') {
+      const buts = equipe === match.equipe_dom ? 'buts_tirs_dom' : 'buts_tirs_ext';
+      await run(`UPDATE matchs SET ${buts} = ${buts} + 1 WHERE id = ?`, [match.id]);
+    }
   }
   res.status(201).json(await diffuserMatch(match.id));
 }));
@@ -419,7 +425,7 @@ app.delete('/api/matchs/:id/evenements/dernier', verifierAdmin, route(async (req
      WHERE match_id = ? AND type IN (
        'BUT', 'PENALTY', 'CORNER', 'TOUCHE',
        'TEMPS_ADDITIONNEL', 'CARTON_JAUNE',
-       'CARTON_ROUGE', 'TIR_AU_BUT'
+       'CARTON_ROUGE', 'TIR_AU_BUT', 'TIR_AU_BUT_RATE'
      )
      ORDER BY id DESC LIMIT 1`,
     [match.id]
@@ -436,12 +442,19 @@ app.delete('/api/matchs/:id/evenements/dernier', verifierAdmin, route(async (req
       [match.id]
     );
   }
-  if (evenement.type === 'TIR_AU_BUT') {
+  if (evenement.type === 'TIR_AU_BUT' || evenement.type === 'TIR_AU_BUT_RATE') {
     const colonne = evenement.equipe_id === match.equipe_dom ? 'tirs_dom' : 'tirs_ext';
     await run(
       `UPDATE matchs SET ${colonne} = MAX(${colonne} - 1, 0) WHERE id = ?`,
       [match.id]
     );
+    if (evenement.type === 'TIR_AU_BUT') {
+      const buts = evenement.equipe_id === match.equipe_dom ? 'buts_tirs_dom' : 'buts_tirs_ext';
+      await run(
+        `UPDATE matchs SET ${buts} = MAX(${buts} - 1, 0) WHERE id = ?`,
+        [match.id]
+      );
+    }
   }
   res.json(await diffuserMatch(match.id));
 }));

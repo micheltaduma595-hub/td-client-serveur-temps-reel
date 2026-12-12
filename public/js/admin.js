@@ -233,22 +233,31 @@ function afficherPilotage() {                                   // panneau de co
     const tirs = el('div', 'grille-saisie');
     for (const [idEq, nom] of [[m.equipe_dom, m.sigle_dom], [m.equipe_ext, m.sigle_ext]]) {
       const col = el('div', 'col-saisie');
-      col.append(el('h3', null, `${nom} · ${idEq === m.equipe_dom ? m.tirs_dom || 0 : m.tirs_ext || 0}`));
+      const domicile = idEq === m.equipe_dom;
+      const buts = domicile ? m.buts_tirs_dom || 0 : m.buts_tirs_ext || 0;
+      const tentatives = domicile ? m.tirs_dom || 0 : m.tirs_ext || 0;
+      col.append(el('h3', null, `${nom} · ${buts}/${tentatives} buts/tirs`));
       const joueur = el('input');
       joueur.placeholder = 'Tireur';
       col.append(joueur);
-      const b = el('button', 'bouton jaune', 'Tir au but réussi');
-      b.addEventListener('click', async () => {
-        try {
-          await api('POST', `/api/matchs/${m.id}/evenements`, {
-            type: 'TIR_AU_BUT',
-            equipe_id: idEq,
-            joueur: joueur.value
-          });
-          joueur.value = '';
-        } catch (err) { message(err.message, true); }
-      });
-      col.append(b);
+      for (const [type, texte, classe] of [
+        ['TIR_AU_BUT_RATE', 'Tir raté · 0', 'rouge'],
+        ['TIR_AU_BUT', 'But marqué', 'but']
+      ]) {
+        const bouton = el('button', 'bouton ' + classe, texte);
+        bouton.addEventListener('click', async () => {
+          try {
+            await api('POST', `/api/matchs/${m.id}/evenements`, {
+              type,
+              equipe_id: idEq,
+              joueur: joueur.value
+            });
+            joueur.value = '';
+            message(type === 'TIR_AU_BUT' ? 'But au tir enregistré' : 'Tir raté enregistré');
+          } catch (err) { message(err.message, true); }
+        });
+        col.append(bouton);
+      }
       tirs.append(col);
     }
     zone.append(tirs);

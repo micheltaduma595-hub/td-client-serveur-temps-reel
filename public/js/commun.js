@@ -64,7 +64,8 @@ const LIBELLES = {                                              // texte lisible
   TOUCHE: 'Touche',
   TEMPS_ADDITIONNEL: 'Temps additionnel',
   PROLONGATION: 'Prolongation',
-  TIR_AU_BUT: 'Tir au but',
+  TIR_AU_BUT: 'Tir au but marqué',
+  TIR_AU_BUT_RATE: 'Tir au but raté · 0',
   REPOS_APRES_90: 'Repos après les 90 minutes',
   CARTON_JAUNE: 'Carton jaune',                                 // avertissement
   CARTON_ROUGE: 'Carton rouge',                                 // expulsion

@@ -68,12 +68,40 @@ async function initialiser() {
   if (!colonnesMatch.some((colonne) => colonne.name === 'tirs_ext')) {
     await run('ALTER TABLE matchs ADD COLUMN tirs_ext INTEGER NOT NULL DEFAULT 0');
   }
+  if (!colonnesMatch.some((colonne) => colonne.name === 'buts_tirs_dom')) {
+    await run('ALTER TABLE matchs ADD COLUMN buts_tirs_dom INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!colonnesMatch.some((colonne) => colonne.name === 'buts_tirs_ext')) {
+    await run('ALTER TABLE matchs ADD COLUMN buts_tirs_ext INTEGER NOT NULL DEFAULT 0');
+  }
   if (!colonnesMatch.some((colonne) => colonne.name === 'repos_fin')) {
     await run('ALTER TABLE matchs ADD COLUMN repos_fin INTEGER');
   }
   if (!colonnesMatch.some((colonne) => colonne.name === 'phase_cible')) {
     await run('ALTER TABLE matchs ADD COLUMN phase_cible TEXT');
   }
+
+  await run(`UPDATE matchs SET
+    tirs_dom = (
+      SELECT COUNT(*) FROM evenements
+      WHERE match_id = matchs.id AND equipe_id = matchs.equipe_dom
+        AND type IN ('TIR_AU_BUT', 'TIR_AU_BUT_RATE')
+    ),
+    tirs_ext = (
+      SELECT COUNT(*) FROM evenements
+      WHERE match_id = matchs.id AND equipe_id = matchs.equipe_ext
+        AND type IN ('TIR_AU_BUT', 'TIR_AU_BUT_RATE')
+    ),
+    buts_tirs_dom = (
+      SELECT COUNT(*) FROM evenements
+      WHERE match_id = matchs.id AND equipe_id = matchs.equipe_dom
+        AND type = 'TIR_AU_BUT'
+    ),
+    buts_tirs_ext = (
+      SELECT COUNT(*) FROM evenements
+      WHERE match_id = matchs.id AND equipe_id = matchs.equipe_ext
+        AND type = 'TIR_AU_BUT'
+    )`);
 
   const resultat = await get('SELECT COUNT(*) AS n FROM equipes');
   if (resultat.n === 0) {
