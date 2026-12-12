@@ -11,7 +11,10 @@ const ACTION_SUIVANTE = {                                       // texte du bout
   A_VENIR: 'Coup d\'envoi',                                     // démarrer le match
   MT1: 'Siffler la mi-temps',                                   // fin de la 1re mi-temps
   PAUSE: 'Reprise (2e mi-temps)',                               // démarrer la 2e mi-temps
-  MT2: 'Siffler la fin du match'                                // fin du match
+  MT2: 'Siffler la fin du match',                               // fin du match
+  PROL1: 'Siffler la mi-temps des prolongations',
+  PAUSE_PROL: 'Reprise (2e prolongation)',
+  PROL2: 'Siffler la fin du match'
 };                                                              // fin de la table
 
 // ---------------------------------------------------------------------
@@ -126,7 +129,54 @@ function afficherPilotage() {                                   // panneau de co
     zone.append(suivant);                                       // ajoute le bouton
   }                                                             // fin du if
 
-  if (['MT1', 'MT2'].includes(m.statut)) {                      // saisie possible seulement pendant le jeu
+  if (m.statut === 'MT2' && m.score_dom === m.score_ext) {
+    const prolongations = el('button', 'bouton principal large', 'Démarrer les prolongations');
+    prolongations.addEventListener('click', async () => {
+      try { await api('POST', `/api/matchs/${m.id}/prolongations`); }
+      catch (err) { message(err.message, true); }
+    });
+    zone.append(prolongations);
+
+    const tirs = el('button', 'bouton jaune large', 'Passer aux tirs au but');
+    tirs.addEventListener('click', async () => {
+      try { await api('POST', `/api/matchs/${m.id}/tirs-au-but`); }
+      catch (err) { message(err.message, true); }
+    });
+    zone.append(tirs);
+  }
+
+  if (m.statut === 'PROL2' && m.score_dom === m.score_ext) {
+    const tirs = el('button', 'bouton jaune large', 'Passer aux tirs au but');
+    tirs.addEventListener('click', async () => {
+      try { await api('POST', `/api/matchs/${m.id}/tirs-au-but`); }
+      catch (err) { message(err.message, true); }
+    });
+    zone.append(tirs);
+  }
+
+  if (['MT1', 'MT2', 'PROL1', 'PROL2'].includes(m.statut)) {                      // saisie possible seulement pendant le jeu
+    const temps = el('div', 'temps-additionnel');
+    temps.append(el('strong', null, 'Temps additionnel'));
+    const minutes = el('input');
+    minutes.type = 'number';
+    minutes.min = '1';
+    minutes.max = '30';
+    minutes.value = '3';
+    minutes.setAttribute('aria-label', 'Nombre de minutes additionnelles');
+    const ajouterTemps = el('button', 'bouton jaune', 'Ajouter');
+    ajouterTemps.addEventListener('click', async () => {
+      try {
+        await api('POST', `/api/matchs/${m.id}/evenements`, {
+          type: 'TEMPS_ADDITIONNEL',
+          equipe_id: m.equipe_dom,
+          joueur: `${minutes.value} minutes`
+        });
+        message('Temps additionnel enregistré');
+      } catch (err) { message(err.message, true); }
+    });
+    temps.append(minutes, ajouterTemps);
+    zone.append(temps);
+
     const grille = el('div', 'grille-saisie');                  // deux colonnes, une par équipe
     for (const [idEq, nom] of [[m.equipe_dom, m.sigle_dom], [m.equipe_ext, m.sigle_ext]]) { // pour chaque équipe...
       const col = el('div', 'col-saisie');                      // ...une colonne
@@ -134,7 +184,14 @@ function afficherPilotage() {                                   // panneau de co
       const joueur = el('input');                               // ...champ "nom du joueur"
       joueur.placeholder = 'Joueur (facultatif)';               // texte d'aide
       col.append(joueur);                                       // ajoute le champ
-      for (const [type, texte, classe] of [['BUT', 'But', 'but'], ['CARTON_JAUNE', 'Jaune', 'jaune'], ['CARTON_ROUGE', 'Rouge', 'rouge']]) { // trois boutons
+      for (const [type, texte, classe] of [
+        ['BUT', 'But', 'but'],
+        ['PENALTY', 'Penalty', 'but'],
+        ['CORNER', 'Corner', 'bouton-corner'],
+        ['TOUCHE', 'Touche', 'bouton-touche'],
+        ['CARTON_JAUNE', 'Jaune', 'jaune'],
+        ['CARTON_ROUGE', 'Rouge', 'rouge']
+      ]) {
         const b = el('button', 'bouton ' + classe, texte);      // bouton coloré
         b.addEventListener('click', async () => {               // au clic :
           try {                                                 // l'appel peut échouer
@@ -150,7 +207,32 @@ function afficherPilotage() {                                   // panneau de co
     zone.append(grille);                                        // ajoute la grille
   }                                                             // fin du if
 
-  const annuler = el('button', 'bouton discret', 'Annuler la dernière saisie (but ou carton)'); // bouton d'annulation
+  if (m.statut === 'TIRS_AU_BUT') {
+    const tirs = el('div', 'grille-saisie');
+    for (const [idEq, nom] of [[m.equipe_dom, m.sigle_dom], [m.equipe_ext, m.sigle_ext]]) {
+      const col = el('div', 'col-saisie');
+      col.append(el('h3', null, `${nom} · ${idEq === m.equipe_dom ? m.tirs_dom || 0 : m.tirs_ext || 0}`));
+      const joueur = el('input');
+      joueur.placeholder = 'Tireur';
+      col.append(joueur);
+      const b = el('button', 'bouton jaune', 'Tir au but réussi');
+      b.addEventListener('click', async () => {
+        try {
+          await api('POST', `/api/matchs/${m.id}/evenements`, {
+            type: 'TIR_AU_BUT',
+            equipe_id: idEq,
+            joueur: joueur.value
+          });
+          joueur.value = '';
+        } catch (err) { message(err.message, true); }
+      });
+      col.append(b);
+      tirs.append(col);
+    }
+    zone.append(tirs);
+  }
+
+  const annuler = el('button', 'bouton discret', 'Annuler la dernière saisie');
   annuler.addEventListener('click', async () => {               // au clic :
     try { await api('DELETE', `/api/matchs/${m.id}/evenements/dernier`); message('Dernière saisie annulée'); } // demande l'annulation
     catch (err) { message(err.message, true); }                 // erreur (ex : rien à annuler)

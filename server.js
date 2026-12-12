@@ -13,20 +13,35 @@ const CODE_ADMIN = process.env.CODE_ADMIN || 'uac2026';
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-const EN_JEU = ['MT1', 'MT2'];
+const EN_JEU = ['MT1', 'MT2', 'PROL1', 'PROL2'];
 const SUIVANT = {
   A_VENIR: 'MT1',
   MT1: 'PAUSE',
   PAUSE: 'MT2',
-  MT2: 'TERMINE'
+  MT2: 'TERMINE',
+  PROL1: 'PAUSE_PROL',
+  PAUSE_PROL: 'PROL2',
+  PROL2: 'TERMINE'
 };
 const EVENEMENT_AUTO = {
   MT1: 'COUP_ENVOI',
   PAUSE: 'MI_TEMPS',
   MT2: 'REPRISE',
+  PROL1: 'PROLONGATION',
+  PAUSE_PROL: 'MI_TEMPS',
+  PROL2: 'REPRISE',
   TERMINE: 'FIN'
 };
-const TYPE_MANUELS = ['BUT', 'CARTON_JAUNE', 'CARTON_ROUGE'];
+const TYPE_MANUELS = [
+  'BUT',
+  'PENALTY',
+  'CORNER',
+  'TOUCHE',
+  'TEMPS_ADDITIONNEL',
+  'CARTON_JAUNE',
+  'CARTON_ROUGE',
+  'TIR_AU_BUT'
+];
 
 const SQL_MATCH = `
   SELECT m.*,
@@ -175,6 +190,45 @@ app.post('/api/verifier-code', verifierAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
+app.post('/api/matchs/:id/prolongations', verifierAdmin, route(async (req, res) => {
+  const match = await get('SELECT * FROM matchs WHERE id = ?', [req.params.id]);
+  if (!match) return res.status(404).json({ erreur: 'Match introuvable' });
+  if (match.statut !== 'MT2') {
+    return res.status(400).json({ erreur: 'Les prolongations doivent commencer après la deuxième mi-temps' });
+  }
+  if (match.score_dom !== match.score_ext) {
+    return res.status(400).json({ erreur: 'Les prolongations ne sont nécessaires que pour départager un match nul' });
+  }
+
+  await run(
+    'UPDATE matchs SET statut = ?, debut_periode = ?, minute_base = ? WHERE id = ?',
+    ['PROL1', Date.now(), 90, match.id]
+  );
+  await run(
+    'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
+    [match.id, 'PROLONGATION', 90, new Date().toISOString()]
+  );
+  res.json(await diffuserMatch(match.id));
+}));
+
+app.post('/api/matchs/:id/tirs-au-but', verifierAdmin, route(async (req, res) => {
+  const match = await get('SELECT * FROM matchs WHERE id = ?', [req.params.id]);
+  if (!match) return res.status(404).json({ erreur: 'Match introuvable' });
+  if (!['MT2', 'PROL2'].includes(match.statut) || match.score_dom !== match.score_ext) {
+    return res.status(400).json({ erreur: 'Les tirs au but sont réservés à un match nul' });
+  }
+
+  await run(
+    'UPDATE matchs SET statut = ?, debut_periode = NULL, minute_base = ? WHERE id = ?',
+    ['TIRS_AU_BUT', match.minute_base, match.id]
+  );
+  await run(
+    'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
+    [match.id, 'TIRS_AU_BUT', null, new Date().toISOString()]
+  );
+  res.json(await diffuserMatch(match.id));
+}));
+
 app.post('/api/equipes', verifierAdmin, route(async (req, res) => {
   const nom = String(req.body.nom || '').trim();
   const sigle = String(req.body.sigle || '').trim().toUpperCase().slice(0, 8);
@@ -241,7 +295,7 @@ app.post('/api/matchs/:id/statut', verifierAdmin, route(async (req, res) => {
 
   const minute = minutesActuelle(match);
   const debut = EN_JEU.includes(nouveau) ? Date.now() : null;
-  const base = nouveau === 'MT2' ? 45 : 0;
+  const base = nouveau === 'MT2' ? 45 : (nouveau === 'PROL1' ? 90 : (nouveau === 'PROL2' ? 105 : 0));
   await run(
     'UPDATE matchs SET statut = ?, debut_periode = ?, minute_base = ? WHERE id = ?',
     [nouveau, debut, base, match.id]
@@ -251,7 +305,7 @@ app.post('/api/matchs/:id/statut', verifierAdmin, route(async (req, res) => {
     [
       match.id,
       EVENEMENT_AUTO[nouveau],
-      nouveau === 'MT1' ? 1 : (nouveau === 'MT2' ? 46 : (minute || null)),
+      nouveau === 'MT1' ? 1 : (nouveau === 'MT2' ? 46 : (nouveau === 'PROL1' ? 91 : (nouveau === 'PROL2' ? 106 : (minute || null)))),
       new Date().toISOString()
     ]
   );
@@ -261,7 +315,7 @@ app.post('/api/matchs/:id/statut', verifierAdmin, route(async (req, res) => {
 app.post('/api/matchs/:id/evenements', verifierAdmin, route(async (req, res) => {
   const match = await get('SELECT * FROM matchs WHERE id = ?', [req.params.id]);
   if (!match) return res.status(404).json({ erreur: 'Match introuvable' });
-  if (!EN_JEU.includes(match.statut)) {
+  if (!EN_JEU.includes(match.statut) && match.statut !== 'TIRS_AU_BUT') {
     return res.status(400).json({ erreur: "Le match n'est pas en cours de jeu" });
   }
 
@@ -271,19 +325,29 @@ app.post('/api/matchs/:id/evenements', verifierAdmin, route(async (req, res) => 
   if (!TYPE_MANUELS.includes(type)) {
     return res.status(400).json({ erreur: "Type d'événement inconnu" });
   }
+  if (type === 'TIR_AU_BUT' && match.statut !== 'TIRS_AU_BUT') {
+    return res.status(400).json({ erreur: "La séance de tirs au but n'est pas active" });
+  }
+  if (type !== 'TIR_AU_BUT' && match.statut === 'TIRS_AU_BUT') {
+    return res.status(400).json({ erreur: "Utilisez uniquement les tirs au but pendant cette séance" });
+  }
   if (equipe !== match.equipe_dom && equipe !== match.equipe_ext) {
     return res.status(400).json({ erreur: 'Cette équipe ne joue pas ce match' });
   }
 
-  const minute = minutesActuelle(match);
+  const minute = type === 'TIR_AU_BUT' ? null : minutesActuelle(match);
   await run(
     `INSERT INTO evenements
       (match_id, type, equipe_id, joueur, minute, cree_le)
      VALUES (?, ?, ?, ?, ?, ?)`,
     [match.id, type, equipe, joueur || null, minute, new Date().toISOString()]
   );
-  if (type === 'BUT') {
+  if (type === 'BUT' || type === 'PENALTY') {
     const colonne = equipe === match.equipe_dom ? 'score_dom' : 'score_ext';
+    await run(`UPDATE matchs SET ${colonne} = ${colonne} + 1 WHERE id = ?`, [match.id]);
+  }
+  if (type === 'TIR_AU_BUT') {
+    const colonne = equipe === match.equipe_dom ? 'tirs_dom' : 'tirs_ext';
     await run(`UPDATE matchs SET ${colonne} = ${colonne} + 1 WHERE id = ?`, [match.id]);
   }
   res.status(201).json(await diffuserMatch(match.id));
@@ -295,7 +359,11 @@ app.delete('/api/matchs/:id/evenements/dernier', verifierAdmin, route(async (req
 
   const evenement = await get(
     `SELECT * FROM evenements
-     WHERE match_id = ? AND type IN ('BUT', 'CARTON_JAUNE', 'CARTON_ROUGE')
+     WHERE match_id = ? AND type IN (
+       'BUT', 'PENALTY', 'CORNER', 'TOUCHE',
+       'TEMPS_ADDITIONNEL', 'CARTON_JAUNE',
+       'CARTON_ROUGE', 'TIR_AU_BUT'
+     )
      ORDER BY id DESC LIMIT 1`,
     [match.id]
   );
@@ -304,8 +372,15 @@ app.delete('/api/matchs/:id/evenements/dernier', verifierAdmin, route(async (req
   }
 
   await run('DELETE FROM evenements WHERE id = ?', [evenement.id]);
-  if (evenement.type === 'BUT') {
+  if (evenement.type === 'BUT' || evenement.type === 'PENALTY') {
     const colonne = evenement.equipe_id === match.equipe_dom ? 'score_dom' : 'score_ext';
+    await run(
+      `UPDATE matchs SET ${colonne} = MAX(${colonne} - 1, 0) WHERE id = ?`,
+      [match.id]
+    );
+  }
+  if (evenement.type === 'TIR_AU_BUT') {
+    const colonne = evenement.equipe_id === match.equipe_dom ? 'tirs_dom' : 'tirs_ext';
     await run(
       `UPDATE matchs SET ${colonne} = MAX(${colonne} - 1, 0) WHERE id = ?`,
       [match.id]

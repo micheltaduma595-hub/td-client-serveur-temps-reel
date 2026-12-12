@@ -118,6 +118,44 @@ function afficherDetail() {                                     // dessine la gr
   }                                                             // fin de la boucle
   detail.append(buteurs);                                       // ajoute les buteurs au détail
 
+  if (m.statut === 'TIRS_AU_BUT' || m.tirs_dom || m.tirs_ext) {
+    detail.append(el('div', 'tirs-au-but', `Tirs au but · ${m.sigle_dom} ${m.tirs_dom || 0} - ${m.tirs_ext || 0} ${m.sigle_ext}`));
+  }
+
+  const stats = new Map();
+  evs.filter((e) => e.joueur).forEach((e) => {
+    const cle = e.joueur.trim();
+    if (!stats.has(cle)) stats.set(cle, { joueur: cle, equipe_id: e.equipe_id, buts: 0, penalties: 0, jaune: 0, rouge: 0 });
+    const stat = stats.get(cle);
+    if (e.type === 'BUT') stat.buts++;
+    if (e.type === 'PENALTY') stat.penalties++;
+    if (e.type === 'CARTON_JAUNE') stat.jaune++;
+    if (e.type === 'CARTON_ROUGE') stat.rouge++;
+  });
+  const joueurs = [...stats.values()].sort((a, b) =>
+    (b.buts + b.penalties) - (a.buts + a.penalties) ||
+    b.jaune - a.jaune ||
+    a.joueur.localeCompare(b.joueur, 'fr')
+  );
+  if (joueurs.length) {
+    const classement = el('div', 'classement-joueurs');
+    classement.append(el('h3', 'titre-chrono', 'Classement des joueurs'));
+    const colonnes = el('div', 'grille-joueurs');
+    for (const [idEquipe, sigle] of [[m.equipe_dom, m.sigle_dom], [m.equipe_ext, m.sigle_ext]]) {
+      const colonne = el('div', 'colonne-joueurs');
+      colonne.append(el('h4', null, sigle));
+      joueurs.filter((joueur) => joueur.equipe_id === idEquipe).forEach((joueur, index) => {
+        const ligne = el('div', 'ligne-joueur');
+        ligne.append(el('strong', null, `${index + 1}. ${joueur.joueur}`));
+        ligne.append(el('span', null, `${joueur.buts + joueur.penalties} but(s)${joueur.penalties ? ` dont ${joueur.penalties} penalty` : ''} · 🟨 ${joueur.jaune} · 🟥 ${joueur.red || joueur.rouge}`));
+        colonne.append(ligne);
+      });
+      colonnes.append(colonne);
+    }
+    classement.append(colonnes);
+    detail.append(classement);
+  }
+
   detail.append(el('h3', 'titre-chrono', 'Déroulé du match'));  // titre de la chronologie
   const chrono = el('ul', 'chronologie');                       // liste des événements
   if (evs.length === 0) chrono.append(el('li', 'calme', 'Le match n\'a pas encore commencé.')); // aucun événement

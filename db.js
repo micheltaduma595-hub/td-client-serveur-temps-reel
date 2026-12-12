@@ -61,6 +61,14 @@ async function initialiser() {
     cree_le TEXT NOT NULL
   )`);
 
+  const colonnesMatch = await all('PRAGMA table_info(matchs)');
+  if (!colonnesMatch.some((colonne) => colonne.name === 'tirs_dom')) {
+    await run('ALTER TABLE matchs ADD COLUMN tirs_dom INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!colonnesMatch.some((colonne) => colonne.name === 'tirs_ext')) {
+    await run('ALTER TABLE matchs ADD COLUMN tirs_ext INTEGER NOT NULL DEFAULT 0');
+  }
+
   const resultat = await get('SELECT COUNT(*) AS n FROM equipes');
   if (resultat.n === 0) {
     const exemples = [

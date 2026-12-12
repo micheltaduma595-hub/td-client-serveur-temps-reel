@@ -62,6 +62,11 @@ h2 { font-size: 18px; margin: 0 0 14px; }                        /* titres de ca
 .ev-BUT .texte { font-weight: bold; }                            /* but : texte en gras */
 .ev-CARTON_JAUNE .icone { background: #fbbc04; border-radius: 2px; width: 10px; } /* carton jaune : petit rectangle jaune */
 .ev-CARTON_ROUGE .icone { background: #d93025; border-radius: 2px; width: 10px; } /* carton rouge : petit rectangle rouge */
+.ev-PENALTY .icone { background: #34a853; border-radius: 50%; }
+.ev-CORNER .icone { background: #f9ab00; border-radius: 50%; }
+.ev-TOUCHE .icone { background: #4a86e8; border-radius: 2px; }
+.ev-TEMPS_ADDITIONNEL .icone { background: #8e24aa; border-radius: 50%; }
+.ev-PROLONGATION .icone, .ev-TIR_AU_BUT .icone { background: #673ab7; border-radius: 2px; }
 .calme { color: #5f6368; padding: 10px 0; }                      /* message "pas encore commencé" */
 
 table.classement { width: 100%; border-collapse: collapse; font-size: 14px; } /* tableau du classement */
@@ -81,6 +86,16 @@ input[type=color] { padding: 2px; height: 38px; }                /* sélecteur d
 .bouton.jaune { background: #fbbc04; border-color: #fbbc04; }    /* bouton carton jaune */
 .bouton.rouge { background: #d93025; border-color: #d93025; color: #fff; } /* bouton carton rouge */
 .bouton.discret { width: 100%; margin: 6px 0 14px; color: #5f6368; } /* bouton d'annulation */
+.bouton-corner { background: #f9ab00; border-color: #f9ab00; color: #202124; }
+.bouton-touche { background: #4a86e8; border-color: #4a86e8; color: #fff; }
+.temps-additionnel { display: grid; grid-template-columns: 1fr 70px auto; align-items: center; gap: 8px; margin: 12px 0; }
+.temps-additionnel input { width: 70px; }
+.classement-joueurs { border-top: 1px solid #e8eaed; margin-top: 14px; padding-top: 4px; }
+.grille-joueurs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.colonne-joueurs h4 { margin: 8px 0; text-align: center; }
+.ligne-joueur { display: flex; flex-direction: column; gap: 3px; padding: 7px 0; border-bottom: 1px solid #f1f3f4; }
+.ligne-joueur span { color: #5f6368; font-size: 12px; }
+.tirs-au-but { margin: 12px 0; padding: 10px; border-radius: 8px; background: #ede7f6; color: #4527a0; text-align: center; font-weight: bold; }
 .grille-saisie { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } /* deux colonnes de saisie (une par équipe) */
 .col-saisie { display: flex; flex-direction: column; gap: 8px; } /* champ joueur + 3 boutons empilés */
 .col-saisie h3 { margin: 0; text-align: center; }                /* sigle de l'équipe */

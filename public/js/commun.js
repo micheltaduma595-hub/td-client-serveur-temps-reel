@@ -16,11 +16,13 @@ function el(balise, classe, texte) {                            // crée un él�
 }                                                               // fin de la fonction
 
 function minuteDe(match) {                                      // calcule la minute de jeu côté navigateur
-  if (!['MT1', 'MT2'].includes(match.statut) || !match.debut_periode) return null; // pas de chrono hors jeu
+  if (!['MT1', 'MT2', 'PROL1', 'PROL2'].includes(match.statut) || !match.debut_periode) return null; // pas de chrono hors jeu
   const ecoule = Math.floor((Date.now() + decalage - match.debut_periode) / 60000); // minutes écoulées (horloge calée)
   const minute = match.minute_base + ecoule + 1;                // minute affichée
   if (match.statut === 'MT1' && minute > 45) return '45+' + (minute - 45); // temps additionnel 1re mi-temps
   if (match.statut === 'MT2' && minute > 90) return '90+' + (minute - 90); // temps additionnel 2e mi-temps
+  if (match.statut === 'PROL1' && minute > 105) return '105+' + (minute - 105);
+  if (match.statut === 'PROL2' && minute > 120) return '120+' + (minute - 120);
   return String(minute);                                        // minute normale
 }                                                               // fin de la fonction
 
@@ -29,15 +31,19 @@ function etiquetteStatut(match) {                               // texte court a
   switch (match.statut) {                                       // selon le statut...
     case 'A_VENIR': return heureCourte(match.date_prevue);      // à venir : l'heure prévue
     case 'MT1':                                                 // 1re mi-temps...
-    case 'MT2': return minute + "'";                            // ...ou 2e : la minute avec une apostrophe (ex : 37')
+    case 'MT2':
+    case 'PROL1':
+    case 'PROL2': return minute + "'";                          // mi-temps ou prolongation
     case 'PAUSE': return 'Mi-temps';                            // pause
+    case 'PAUSE_PROL': return 'Pause - prolongations';
+    case 'TIRS_AU_BUT': return 'Tirs au but';
     case 'TERMINE': return 'Terminé';                           // fin
     default: return match.statut;                               // cas imprévu : le code brut
   }                                                             // fin du switch
 }                                                               // fin de la fonction
 
 function estEnDirect(match) {                                   // vrai si le match se joue en ce moment
-  return ['MT1', 'PAUSE', 'MT2'].includes(match.statut);        // les trois statuts "en direct"
+  return ['MT1', 'PAUSE', 'MT2', 'PROL1', 'PAUSE_PROL', 'PROL2', 'TIRS_AU_BUT'].includes(match.statut);
 }                                                               // fin de la fonction
 
 function heureCourte(iso) {                                     // "2026-12-05T15:00" -> "sam. 5 déc., 15:00"
@@ -49,6 +55,12 @@ function heureCourte(iso) {                                     // "2026-12-05T1
 
 const LIBELLES = {                                              // texte lisible de chaque type d'événement
   BUT: 'But',                                                   // but marqué
+  PENALTY: 'Penalty',
+  CORNER: 'Corner',
+  TOUCHE: 'Touche',
+  TEMPS_ADDITIONNEL: 'Temps additionnel',
+  PROLONGATION: 'Prolongation',
+  TIR_AU_BUT: 'Tir au but',
   CARTON_JAUNE: 'Carton jaune',                                 // avertissement
   CARTON_ROUGE: 'Carton rouge',                                 // expulsion
   COUP_ENVOI: 'Coup d\'envoi',                                  // début du match
