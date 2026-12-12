@@ -74,3 +74,34 @@ const LIBELLES = {                                              // texte lisible
   REPRISE: 'Reprise',                                           // début de la 2e mi-temps
   FIN: 'Fin du match'                                           // coup de sifflet final
 };                                                              // fin de la table
+
+function tirsAuButDe(match, equipeId) {
+  return (match.evenements || []).filter((evenement) =>
+    evenement.equipe_id === equipeId &&
+    ['TIR_AU_BUT', 'TIR_AU_BUT_RATE'].includes(evenement.type)
+  );
+}
+
+function afficherCasesTirsAuBut(parent, match, equipeId, sigle) {
+  const tirs = tirsAuButDe(match, equipeId);
+  const colonne = el('div', 'cases-tirs-equipe');
+  const buts = tirs.filter((tir) => tir.type === 'TIR_AU_BUT').length;
+  colonne.append(el('h4', null, `${sigle} · ${buts}/${tirs.length} buts`));
+
+  const cases = el('div', 'cases-tirs');
+  for (let index = 0; index < Math.max(5, tirs.length); index++) {
+    const tir = tirs[index];
+    const marque = tir && tir.type === 'TIR_AU_BUT';
+    const manque = tir && tir.type === 'TIR_AU_BUT_RATE';
+    const numero = index + 1;
+    const classe = marque ? 'case-tir marque' : (manque ? 'case-tir rate' : 'case-tir');
+    const cellule = el('span', classe, marque ? '✓' : (manque ? '0' : String(numero)));
+    cellule.title = tir
+      ? `Tir ${numero} : ${marque ? 'but marqué' : 'raté'}${tir.joueur ? ' · ' + tir.joueur : ''}`
+      : `Tir ${numero} : en attente`;
+    cases.append(cellule);
+  }
+  colonne.append(cases);
+  if (tirs.length > 5) colonne.append(el('small', 'mort-subite', 'Mort subite'));
+  parent.append(colonne);
+}

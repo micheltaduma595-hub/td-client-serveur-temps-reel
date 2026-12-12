@@ -132,13 +132,11 @@ function afficherDetail() {                                     // dessine la gr
   detail.append(buteurs);                                       // ajoute les buteurs au détail
 
   if (m.statut === 'TIRS_AU_BUT' || m.tirs_dom || m.tirs_ext) {
-    const butsDom = m.buts_tirs_dom || 0;
-    const butsExt = m.buts_tirs_ext || 0;
-    const tirsDom = m.tirs_dom || 0;
-    const tirsExt = m.tirs_ext || 0;
-    detail.append(el('div', 'tirs-au-but',
-      `Tirs au but · ${m.sigle_dom} ${butsDom} but(s) / ${tirsDom} tir(s) — ${butsExt} but(s) / ${tirsExt} tir(s) ${m.sigle_ext}`
-    ));
+    detail.append(el('h3', 'titre-chrono', 'Séance de tirs au but'));
+    const tableauTirs = el('div', 'tableau-tirs-au-but');
+    afficherCasesTirsAuBut(tableauTirs, m, m.equipe_dom, m.sigle_dom);
+    afficherCasesTirsAuBut(tableauTirs, m, m.equipe_ext, m.sigle_ext);
+    detail.append(tableauTirs);
   }
 
   const stats = new Map();

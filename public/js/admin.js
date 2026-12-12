@@ -233,10 +233,7 @@ function afficherPilotage() {                                   // panneau de co
     const tirs = el('div', 'grille-saisie');
     for (const [idEq, nom] of [[m.equipe_dom, m.sigle_dom], [m.equipe_ext, m.sigle_ext]]) {
       const col = el('div', 'col-saisie');
-      const domicile = idEq === m.equipe_dom;
-      const buts = domicile ? m.buts_tirs_dom || 0 : m.buts_tirs_ext || 0;
-      const tentatives = domicile ? m.tirs_dom || 0 : m.tirs_ext || 0;
-      col.append(el('h3', null, `${nom} · ${buts}/${tentatives} buts/tirs`));
+      afficherCasesTirsAuBut(col, m, idEq, nom);
       const joueur = el('input');
       joueur.placeholder = 'Tireur';
       col.append(joueur);
