@@ -13,7 +13,6 @@ const ACTION_SUIVANTE = {                                       // texte du bout
   PAUSE: 'Reprise (2e mi-temps)',                               // démarrer la 2e mi-temps
   MT2: 'Siffler la fin du match',                               // fin du match
   PROL1: 'Siffler la mi-temps des prolongations',
-  PAUSE_PROL: 'Reprise (2e prolongation)',
   PROL2: 'Siffler la fin du match'
 };                                                              // fin de la table
 
@@ -152,6 +151,27 @@ function afficherPilotage() {                                   // panneau de co
       catch (err) { message(err.message, true); }
     });
     zone.append(tirs);
+  }
+
+  if (m.statut === 'REPOS_90' || m.statut === 'PAUSE_PROL') {
+    const repos = el('div', 'temps-repos');
+    const fin = m.repos_fin ? new Date(m.repos_fin) : null;
+    const reste = fin ? Math.max(0, Math.ceil((fin.getTime() - Date.now()) / 60000)) : 0;
+    repos.append(el('h3', null, m.statut === 'PAUSE_PROL'
+      ? 'Repos entre les deux prolongations'
+      : 'Repos après les 90 minutes'));
+    repos.append(el('div', 'temps-repos-minute', reste > 0 ? `${reste} minute(s) restante(s)` : 'Repos terminé'));
+    const lancer = el('button', 'bouton principal large',
+      m.statut === 'PAUSE_PROL' ? 'Lancer la deuxième prolongation' :
+      (m.phase_cible === 'TIRS_AU_BUT' ? 'Lancer les tirs au but' : 'Lancer les prolongations'));
+    lancer.addEventListener('click', async () => {
+      try {
+        await api('POST', `/api/matchs/${m.id}/phase-suivante`);
+        message('Nouvelle phase lancée');
+      } catch (err) { message(err.message, true); }
+    });
+    repos.append(lancer);
+    zone.append(repos);
   }
 
   if (['MT1', 'MT2', 'PROL1', 'PROL2'].includes(m.statut)) {                      // saisie possible seulement pendant le jeu

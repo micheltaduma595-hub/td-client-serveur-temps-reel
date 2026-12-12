@@ -16,6 +16,9 @@ function el(balise, classe, texte) {                            // crée un él�
 }                                                               // fin de la fonction
 
 function minuteDe(match) {                                      // calcule la minute de jeu côté navigateur
+  if (['REPOS_90', 'PAUSE_PROL'].includes(match.statut) && match.repos_fin) {
+    return null;
+  }
   if (!['MT1', 'MT2', 'PROL1', 'PROL2'].includes(match.statut) || !match.debut_periode) return null; // pas de chrono hors jeu
   const ecoule = Math.floor((Date.now() + decalage - match.debut_periode) / 60000); // minutes écoulées (horloge calée)
   const minute = match.minute_base + ecoule + 1;                // minute affichée
@@ -37,13 +40,14 @@ function etiquetteStatut(match) {                               // texte court a
     case 'PAUSE': return 'Mi-temps';                            // pause
     case 'PAUSE_PROL': return 'Pause - prolongations';
     case 'TIRS_AU_BUT': return 'Tirs au but';
+    case 'REPOS_90': return 'Repos après les 90 minutes';
     case 'TERMINE': return 'Terminé';                           // fin
     default: return match.statut;                               // cas imprévu : le code brut
   }                                                             // fin du switch
 }                                                               // fin de la fonction
 
 function estEnDirect(match) {                                   // vrai si le match se joue en ce moment
-  return ['MT1', 'PAUSE', 'MT2', 'PROL1', 'PAUSE_PROL', 'PROL2', 'TIRS_AU_BUT'].includes(match.statut);
+  return ['MT1', 'PAUSE', 'MT2', 'PROL1', 'PAUSE_PROL', 'PROL2', 'TIRS_AU_BUT', 'REPOS_90'].includes(match.statut);
 }                                                               // fin de la fonction
 
 function heureCourte(iso) {                                     // "2026-12-05T15:00" -> "sam. 5 déc., 15:00"
@@ -61,6 +65,7 @@ const LIBELLES = {                                              // texte lisible
   TEMPS_ADDITIONNEL: 'Temps additionnel',
   PROLONGATION: 'Prolongation',
   TIR_AU_BUT: 'Tir au but',
+  REPOS_APRES_90: 'Repos après les 90 minutes',
   CARTON_JAUNE: 'Carton jaune',                                 // avertissement
   CARTON_ROUGE: 'Carton rouge',                                 // expulsion
   COUP_ENVOI: 'Coup d\'envoi',                                  // début du match

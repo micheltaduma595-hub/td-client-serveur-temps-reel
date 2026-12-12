@@ -108,6 +108,15 @@ function afficherDetail() {                                     // dessine la gr
   tableau.append(gauche, centre, droite);                       // assemble les trois parties
   detail.append(tableau);                                       // ajoute au détail
 
+  if (m.statut === 'REPOS_90' || m.statut === 'PAUSE_PROL') {
+    const fin = m.repos_fin ? new Date(m.repos_fin) : null;
+    const reste = fin ? Math.max(0, Math.ceil((fin.getTime() - (Date.now() + decalage)) / 60000)) : 0;
+    const titre = m.statut === 'PAUSE_PROL' ? 'Repos entre les prolongations' : 'Repos après les 90 minutes';
+    detail.append(el('div', 'temps-repos',
+      `${titre} · ${reste > 0 ? reste + ' minute(s) restante(s)' : 'Repos terminé'}`
+    ));
+  }
+
   const evs = m.evenements || [];                               // les événements (absents dans la version courte)
   const buteurs = el('div', 'buteurs');                         // la ligne des buteurs sous chaque équipe
   for (const idEquipe of [m.equipe_dom, m.equipe_ext]) {        // pour chacune des deux équipes...

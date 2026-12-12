@@ -14,6 +14,8 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 const EN_JEU = ['MT1', 'MT2', 'PROL1', 'PROL2'];
+const REPOS_APRES_90 = 15 * 60 * 1000;
+const REPOS_PROLONGATIONS = 5 * 60 * 1000;
 const SUIVANT = {
   A_VENIR: 'MT1',
   MT1: 'PAUSE',
@@ -201,12 +203,12 @@ app.post('/api/matchs/:id/prolongations', verifierAdmin, route(async (req, res) 
   }
 
   await run(
-    'UPDATE matchs SET statut = ?, debut_periode = ?, minute_base = ? WHERE id = ?',
-    ['PROL1', Date.now(), 90, match.id]
+    'UPDATE matchs SET statut = ?, debut_periode = NULL, minute_base = ?, repos_fin = ?, phase_cible = ? WHERE id = ?',
+    ['REPOS_90', 90, Date.now() + REPOS_APRES_90, 'PROL1', match.id]
   );
   await run(
     'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
-    [match.id, 'PROLONGATION', 90, new Date().toISOString()]
+    [match.id, 'REPOS_APRES_90', 90, new Date().toISOString()]
   );
   res.json(await diffuserMatch(match.id));
 }));
@@ -219,13 +221,50 @@ app.post('/api/matchs/:id/tirs-au-but', verifierAdmin, route(async (req, res) =>
   }
 
   await run(
-    'UPDATE matchs SET statut = ?, debut_periode = NULL, minute_base = ? WHERE id = ?',
-    ['TIRS_AU_BUT', match.minute_base, match.id]
+    'UPDATE matchs SET statut = ?, debut_periode = NULL, minute_base = ?, repos_fin = ?, phase_cible = ? WHERE id = ?',
+    ['REPOS_90', match.minute_base, Date.now() + REPOS_APRES_90, 'TIRS_AU_BUT', match.id]
   );
   await run(
     'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
-    [match.id, 'TIRS_AU_BUT', null, new Date().toISOString()]
+    [match.id, 'REPOS_APRES_90', match.minute_base, new Date().toISOString()]
   );
+  res.json(await diffuserMatch(match.id));
+}));
+
+app.post('/api/matchs/:id/phase-suivante', verifierAdmin, route(async (req, res) => {
+  const match = await get('SELECT * FROM matchs WHERE id = ?', [req.params.id]);
+  if (!match) return res.status(404).json({ erreur: 'Match introuvable' });
+  if (!['REPOS_90', 'PAUSE_PROL'].includes(match.statut)) {
+    return res.status(400).json({ erreur: "Aucune phase de repos n'est en cours" });
+  }
+  if (!match.repos_fin || Date.now() < match.repos_fin) {
+    return res.status(400).json({ erreur: 'Le temps de repos n’est pas terminé' });
+  }
+
+  if (match.statut === 'REPOS_90' && match.phase_cible === 'PROL1') {
+    await run(
+      'UPDATE matchs SET statut = ?, debut_periode = ?, minute_base = ?, repos_fin = NULL, phase_cible = NULL WHERE id = ?',
+      ['PROL1', Date.now(), 90, match.id]
+    );
+    await run(
+      'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
+      [match.id, 'PROLONGATION', 91, new Date().toISOString()]
+    );
+  } else if (match.statut === 'REPOS_90' && match.phase_cible === 'TIRS_AU_BUT') {
+    await run(
+      'UPDATE matchs SET statut = ?, debut_periode = NULL, repos_fin = NULL, phase_cible = NULL WHERE id = ?',
+      ['TIRS_AU_BUT', match.id]
+    );
+  } else if (match.statut === 'PAUSE_PROL') {
+    await run(
+      'UPDATE matchs SET statut = ?, debut_periode = ?, minute_base = ?, repos_fin = NULL, phase_cible = NULL WHERE id = ?',
+      ['PROL2', Date.now(), 105, match.id]
+    );
+    await run(
+      'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
+      [match.id, 'REPRISE', 106, new Date().toISOString()]
+    );
+  }
   res.json(await diffuserMatch(match.id));
 }));
 
@@ -287,6 +326,24 @@ app.post('/api/matchs', verifierAdmin, route(async (req, res) => {
 app.post('/api/matchs/:id/statut', verifierAdmin, route(async (req, res) => {
   const match = await get('SELECT * FROM matchs WHERE id = ?', [req.params.id]);
   if (!match) return res.status(404).json({ erreur: 'Match introuvable' });
+
+  if (match.statut === 'MT2' && match.score_dom === match.score_ext) {
+    return res.status(400).json({ erreur: 'Choisissez les prolongations ou les tirs au but avant de terminer les 90 minutes' });
+  }
+  if (match.statut === 'PAUSE_PROL') {
+    return res.status(400).json({ erreur: 'Utilisez le bouton de repos pour lancer la deuxième prolongation' });
+  }
+  if (match.statut === 'PROL1') {
+    await run(
+      'UPDATE matchs SET statut = ?, debut_periode = NULL, repos_fin = ?, phase_cible = ? WHERE id = ?',
+      ['PAUSE_PROL', Date.now() + REPOS_PROLONGATIONS, 'PROL2', match.id]
+    );
+    await run(
+      'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
+      [match.id, 'MI_TEMPS', 105, new Date().toISOString()]
+    );
+    return res.json(await diffuserMatch(match.id));
+  }
 
   const nouveau = SUIVANT[match.statut];
   if (!nouveau) {

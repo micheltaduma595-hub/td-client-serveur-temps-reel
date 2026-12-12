@@ -68,6 +68,12 @@ async function initialiser() {
   if (!colonnesMatch.some((colonne) => colonne.name === 'tirs_ext')) {
     await run('ALTER TABLE matchs ADD COLUMN tirs_ext INTEGER NOT NULL DEFAULT 0');
   }
+  if (!colonnesMatch.some((colonne) => colonne.name === 'repos_fin')) {
+    await run('ALTER TABLE matchs ADD COLUMN repos_fin INTEGER');
+  }
+  if (!colonnesMatch.some((colonne) => colonne.name === 'phase_cible')) {
+    await run('ALTER TABLE matchs ADD COLUMN phase_cible TEXT');
+  }
 
   const resultat = await get('SELECT COUNT(*) AS n FROM equipes');
   if (resultat.n === 0) {
