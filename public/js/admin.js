@@ -155,15 +155,17 @@ function afficherPilotage() {                                   // panneau de co
 
   if (m.statut === 'REPOS_90' || m.statut === 'PAUSE_PROL') {
     const repos = el('div', 'temps-repos');
-    const fin = m.repos_fin ? new Date(m.repos_fin) : null;
-    const reste = fin ? Math.max(0, Math.ceil((fin.getTime() - Date.now()) / 60000)) : 0;
     repos.append(el('h3', null, m.statut === 'PAUSE_PROL'
       ? 'Repos entre les deux prolongations'
       : 'Repos après les 90 minutes'));
-    repos.append(el('div', 'temps-repos-minute', reste > 0 ? `${reste} minute(s) restante(s)` : 'Repos terminé'));
+    const minuteRepos = el('div', 'temps-repos-minute');
+    minuteRepos.id = 'minute-repos';
+    repos.append(minuteRepos);
     const lancer = el('button', 'bouton principal large',
       m.statut === 'PAUSE_PROL' ? 'Lancer la deuxième prolongation' :
       (m.phase_cible === 'TIRS_AU_BUT' ? 'Lancer les tirs au but' : 'Lancer les prolongations'));
+    lancer.id = 'bouton-phase-suivante';
+    lancer.disabled = true;
     lancer.addEventListener('click', async () => {
       try {
         await api('POST', `/api/matchs/${m.id}/phase-suivante`);
@@ -323,6 +325,23 @@ setInterval(() => {                                             // toutes les 5 
   const etat = document.getElementById('etat-pilotage');        // ...et seulement le statut du panneau
   if (etat && matchs.get(choisi)) etat.textContent = etiquetteStatut(matchs.get(choisi)); // (redessiner tout effacerait le nom de joueur en cours de saisie)
 }, 5000);                                                       // 5000 ms
+
+setInterval(() => {
+  const minuteRepos = document.getElementById('minute-repos');
+  const boutonPhase = document.getElementById('bouton-phase-suivante');
+  const matchRepos = matchs.get(choisi);
+  if (minuteRepos && matchRepos && matchRepos.repos_fin) {
+    const reste = Math.max(0, matchRepos.repos_fin - (Date.now() + decalage));
+    if (reste > 0) {
+      const minutes = Math.floor(reste / 60000);
+      const secondes = Math.floor((reste % 60000) / 1000);
+      minuteRepos.textContent = `${minutes} min ${secondes.toString().padStart(2, '0')} s restantes`;
+    } else {
+      minuteRepos.textContent = 'Repos terminé';
+    }
+    if (boutonPhase) boutonPhase.disabled = reste > 0;
+  }
+}, 1000);
 
 const maintenant = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); // heure locale (corrige le fuseau)
 document.getElementById('date').value = maintenant.toISOString().slice(0, 16); // pré-remplit la date avec "maintenant"

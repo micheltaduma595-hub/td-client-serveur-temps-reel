@@ -99,6 +99,7 @@ input[type=color] { padding: 2px; height: 38px; }                /* sélecteur d
 .temps-repos { text-align: center; margin: 12px 0; padding: 14px; border-radius: 10px; background: #e8f0fe; }
 .temps-repos h3 { margin: 0 0 8px; }
 .temps-repos-minute { color: #1a73e8; font-size: 18px; font-weight: bold; margin-bottom: 10px; }
+.bouton:disabled, .bouton.principal:disabled { background: #cfd8e3; border-color: #cfd8e3; color: #6f7781; cursor: not-allowed; }
 .grille-saisie { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } /* deux colonnes de saisie (une par équipe) */
 .col-saisie { display: flex; flex-direction: column; gap: 8px; } /* champ joueur + 3 boutons empilés */
 .col-saisie h3 { margin: 0; text-align: center; }                /* sigle de l'équipe */

@@ -109,11 +109,15 @@ function afficherDetail() {                                     // dessine la gr
   detail.append(tableau);                                       // ajoute au détail
 
   if (m.statut === 'REPOS_90' || m.statut === 'PAUSE_PROL') {
-    const fin = m.repos_fin ? new Date(m.repos_fin) : null;
-    const reste = fin ? Math.max(0, Math.ceil((fin.getTime() - (Date.now() + decalage)) / 60000)) : 0;
+    const reste = m.repos_fin ? Math.max(0, m.repos_fin - (Date.now() + decalage)) : 0;
     const titre = m.statut === 'PAUSE_PROL' ? 'Repos entre les prolongations' : 'Repos après les 90 minutes';
+    const minutes = Math.floor(reste / 60000);
+    const secondes = Math.floor((reste % 60000) / 1000);
+    const texte = reste > 0
+      ? `${minutes} min ${secondes.toString().padStart(2, '0')} s restantes`
+      : 'Repos terminé';
     detail.append(el('div', 'temps-repos',
-      `${titre} · ${reste > 0 ? reste + ' minute(s) restante(s)' : 'Repos terminé'}`
+      `${titre} · ${texte}`
     ));
   }
 
@@ -233,5 +237,7 @@ setInterval(() => {                                             // toutes les 5 
   afficherListe();                                              // ...on redessine la liste pour faire avancer les minutes
   afficherDetail();                                             // ...et le détail
 }, 5000);                                                       // 5000 ms = 5 s
+
+setInterval(() => afficherDetail(), 1000);
 
 chargerClassement();                                            // premier chargement du classement
