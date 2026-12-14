@@ -74,6 +74,31 @@ function minutesActuelle(match) {
   return match.minute_base + ecoulees + 1;
 }
 
+function seanceTirsTerminee(match) {
+  if (match.tirs_dom !== match.tirs_ext) return false;
+  const difference = Math.abs(match.buts_tirs_dom - match.buts_tirs_ext);
+  return match.tirs_dom >= 5
+    ? difference > 0
+    : difference > 5 - match.tirs_dom;
+}
+
+async function finaliserSeancesDecidees() {
+  const matchs = await all("SELECT * FROM matchs WHERE statut = 'TIRS_AU_BUT'");
+  for (const match of matchs) {
+    if (!seanceTirsTerminee(match)) continue;
+    const fin = await run(
+      "UPDATE matchs SET statut = 'TERMINE' WHERE id = ? AND statut = 'TIRS_AU_BUT'",
+      [match.id]
+    );
+    if (fin.changes) {
+      await run(
+        'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
+        [match.id, 'FIN', null, new Date().toISOString()]
+      );
+    }
+  }
+}
+
 async function matchComplet(id) {
   const match = await get(SQL_MATCH + ' WHERE m.id = ?', [id]);
   if (!match) return null;
@@ -412,6 +437,19 @@ app.post('/api/matchs/:id/evenements', verifierAdmin, route(async (req, res) => 
       const buts = equipe === match.equipe_dom ? 'buts_tirs_dom' : 'buts_tirs_ext';
       await run(`UPDATE matchs SET ${buts} = ${buts} + 1 WHERE id = ?`, [match.id]);
     }
+    const resultatTirs = await get('SELECT * FROM matchs WHERE id = ?', [match.id]);
+    if (seanceTirsTerminee(resultatTirs)) {
+      const fin = await run(
+        "UPDATE matchs SET statut = 'TERMINE' WHERE id = ? AND statut = 'TIRS_AU_BUT'",
+        [match.id]
+      );
+      if (fin.changes) {
+        await run(
+          'INSERT INTO evenements (match_id, type, minute, cree_le) VALUES (?, ?, ?, ?)',
+          [match.id, 'FIN', null, new Date().toISOString()]
+        );
+      }
+    }
   }
   res.status(201).json(await diffuserMatch(match.id));
 }));
@@ -455,6 +493,16 @@ app.delete('/api/matchs/:id/evenements/dernier', verifierAdmin, route(async (req
         [match.id]
       );
     }
+    if (match.statut === 'TERMINE') {
+      await run(
+        "UPDATE matchs SET statut = 'TIRS_AU_BUT' WHERE id = ?",
+        [match.id]
+      );
+      await run(
+        "DELETE FROM evenements WHERE match_id = ? AND type = 'FIN'",
+        [match.id]
+      );
+    }
   }
   res.json(await diffuserMatch(match.id));
 }));
@@ -467,6 +515,7 @@ io.on('connection', (socket) => {
 });
 
 initialiser()
+  .then(finaliserSeancesDecidees)
   .then(() => {
     serveur.listen(PORT, () => {
       console.log(`UAC Score en direct : http://localhost:${PORT}`);
